@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROAS Dashboard — WooCommerce + Meta Ads</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0c0f;
+      --bg2: #131419;
+      --bg3: #1c1d24;
+      --bg4: #24252e;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.13);
+      --text: #f0f0f2;
+      --text2: #8a8b9a;
+      --text3: #545566;
+      --accent: #7c6dfa;
+      --accent2: #a89cf9;
+      --green: #3ecf8e;
+      --green2: #1a6b48;
+      --red: #f16373;
+      --red2: #6b1f28;
+      --amber: #f5a623;
+      --amber2: #7a4f0a;
+      --blue: #4ea8f5;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* ===== LAYOUT ===== */
+    .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 24px 0;
+      position: fixed;
+      width: 260px;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo {
+      padding: 0 24px 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .logo span {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .logo span em {
+      font-style: normal;
+      color: var(--accent2);
+    }
+    .logo p { font-size: 11px; color: var(--text3); margin-top: 4px; font-family: 'DM Mono', monospace; }
+
+    .sidebar nav { flex: 1; padding: 0 12px; }
+    .nav-section { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; padding: 12px 12px 6px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 8px;
+      cursor: pointer; font-size: 13px; color: var(--text2);
+      transition: all 0.15s; margin-bottom: 2px;
+    }
+    .nav-item:hover { background: var(--bg3); color: var(--text); }
+    .nav-item.active { background: rgba(124,109,250,0.15); color: var(--accent2); }
+    .nav-item .icon { width: 18px; text-align: center; font-size: 15px; }
+
+    .sidebar-footer {
+      padding: 16px 24px 0;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text3);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .status-dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.err { background: var(--red); }
+    .status-dot.pending { background: var(--amber); }
+
+    /* ===== MAIN ===== */
+    .main { margin-left: 260px; padding: 32px; min-height: 100vh; }
+
+    /* ===== TABS ===== */
+    .tab-bar {
+      display: flex; gap: 4px; margin-bottom: 32px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px; width: fit-content;
+    }
+    .tab {
+      padding: 8px 20px; border-radius: 7px; cursor: pointer;
+      font-size: 13px; color: var(--text2);
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .tab.active { background: var(--bg4); color: var(--text); font-weight: 500; }
+
+    /* ===== PAGE HEADER ===== */
+    .page-header { margin-bottom: 28px; }
+    .page-header h1 { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+    .page-header p { color: var(--text2); margin-top: 6px; font-size: 13px; }
+
+    /* ===== GRID STATS ===== */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px;
+      position: relative; overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .stat-card:hover { border-color: var(--border2); }
+    .stat-card .label { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 10px; }
+    .stat-card .value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+    .stat-card .sub { font-size: 12px; color: var(--text2); margin-top: 8px; }
+    .stat-card.green .value { color: var(--green); }
+    .stat-card.red .value { color: var(--red); }
+    .stat-card.accent .value { color: var(--accent2); }
+    .stat-card.amber .value { color: var(--amber); }
+    .stat-card .glow {
+      position: absolute; right: -20px; bottom: -20px;
+      width: 80px; height: 80px; border-radius: 50%;
+      opacity: 0.06; pointer-events: none;
+    }
+    .stat-card.green .glow { background: var(--green); }
+    .stat-card.red .glow { background: var(--red); }
+    .stat-card.accent .glow { background: var(--accent); }
+    .stat-card.amber .glow { background: var(--amber); }
+
+    /* ===== PANELS ===== */
+    .panel {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 20px;
+    }
+    .panel-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-header h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; }
+    .panel-body { padding: 20px; }
+
+    /* ===== TABLE ===== */
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th {
+      text-align: left; font-size: 10px; font-family: 'DM Mono', monospace;
+      color: var(--text3); text-transform: uppercase; letter-spacing: 1px;
+      padding: 0 12px 12px; border-bottom: 1px solid var(--border);
+    }
+    .data-table td {
+      padding: 12px; font-size: 13px; color: var(--text2);
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { color: var(--text); background: rgba(255,255,255,0.02); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 5px;
+      font-size: 11px; font-family: 'DM Mono', monospace; font-weight: 500;
+    }
+    .badge.green { background: rgba(62,207,142,0.12); color: var(--green); }
+    .badge.red { background: rgba(241,99,115,0.12); color: var(--red); }
+    .badge.amber { background: rgba(245,166,35,0.12); color: var(--amber); }
+    .badge.blue { background: rgba(78,168,245,0.12); color: var(--blue); }
+
+    /* ===== SETTINGS ===== */
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 11px; color: var(--text2); font-family: 'DM Mono', monospace; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.8px; }
+    .form-group input, .form-group select {
+      width: 100%; background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13px;
+      font-family: 'Inter', sans-serif; transition: border-color 0.15s;
+      outline: none;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+    .form-group input::placeholder { color: var(--text3); }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: none; transition: all 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent2); }
+    .btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--text2); }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent2); }
+    .btn-success { background: rgba(62,207,142,0.15); border: 1px solid rgba(62,207,142,0.25); color: var(--green); }
+    .btn-success:hover { background: rgba(62,207,142,0.25); }
+    .btn-danger { background: rgba(241,99,115,0.15); border: 1px solid rgba(241,99,115,0.25); color: var(--red); }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 4px; }
+
+    /* ===== CHART WRAPPER ===== */
+    .chart-wrap { position: relative; height: 260px; width: 100%; }
+    .chart-wrap canvas { position: absolute; inset: 0; }
+
+    /* ===== ROAS METER ===== */
+    .roas-meter { display: flex; flex-direction: column; align-items: center; padding: 10px 0; }
+    .roas-arc-wrap { position: relative; width: 180px; height: 100px; overflow: hidden; }
+    .roas-arc-wrap svg { position: absolute; top: 0; left: 0; }
+    .roas-arc-label {
+      position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
+      font-family: 'Syne', sans-serif; font-size: 30px; font-weight: 800;
+      letter-spacing: -1px;
+    }
+    .roas-sub { font-size: 12px; color: var(--text3); margin-top: 12px; font-family: 'DM Mono', monospace; }
+
+    /* ===== DIVIDER ===== */
+    .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+    /* ===== TOAST ===== */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--bg4); border: 1px solid var(--border2);
+      border-radius: 10px; padding: 12px 18px;
+      font-size: 13px; color: var(--text); max-width: 320px;
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.3s; z-index: 999;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-left: 3px solid var(--green); }
+    #toast.error { border-left: 3px solid var(--red); }
+
+    /* ===== LOADING SPINNER ===== */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid var(--border2); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-state {
+      text-align: center; padding: 48px 20px; color: var(--text3); font-size: 13px;
+    }
+    .empty-state .icon { font-size: 32px; margin-bottom: 12px; }
+
+    /* ===== TABS CONTENT ===== */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ===== PROFIT BREAKDOWN ===== */
+    .breakdown-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .breakdown-row:last-child { border-bottom: none; }
+    .breakdown-row .name { color: var(--text2); }
+    .breakdown-row .val { font-family: 'DM Mono', monospace; }
+    .breakdown-row.total { padding-top: 16px; }
+    .breakdown-row.total .name { color: var(--text); font-weight: 500; }
+    .breakdown-row.total .val { font-size: 16px; font-weight: 600; font-family: 'Syne', sans-serif; }
+
+    /* ===== DATE FILTER ===== */
+    .filter-row { display: flex; gap: 10px; align-items: center; margin-bottom: 24px; flex-wrap: wrap; }
+    .filter-row select, .filter-row input {
+      background: var(--bg2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 7px 12px; font-size: 13px; font-family: 'Inter', sans-serif;
+      outline: none; transition: border-color 0.15s;
+    }
+    .filter-row select:focus, .filter-row input:focus { border-color: var(--accent); }
+
+    .two-col { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; width: 100%; height: auto; }
+      .main { margin-left: 0; padding: 20px; }
+      .two-col { grid-template-columns: 1fr; }
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span>ROAS<em>dash</em></span>
+      <p>v1.0 · WooCommerce + Meta</p>
+    </div>
+    <nav>
+      <div class="nav-section">Widoki</div>
+      <div class="nav-item active" onclick="showTab('dashboard',this)">
+        <span class="icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showTab('orders',this)">
+        <span class="icon">🛒</span> Zamówienia WooCommerce
+      </div>
+      <div class="nav-item" onclick="showTab('ads',this)">
+        <span class="icon">📣</span> Kampanie Meta Ads
+      </div>
+      <div class="nav-item" onclick="showTab('products',this)">
+        <span class="icon">📦</span> Produkty & Marże
+      </div>
+      <div class="nav-section" style="margin-top:16px">Konfiguracja</div>
+      <div class="nav-item" onclick="showTab('settings',this)">
+        <span class="icon">⚙️</span> Ustawienia API
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="margin-bottom:8px">
+        <span class="status-dot" id="woo-status-dot"></span>
+        <span id="woo-status-label">WooCommerce: —</span>
+      </div>
+      <div>
+        <span class="status-dot" id="meta-status-dot"></span>
+        <span id="meta-status-label">Meta Ads: —</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ====== DASHBOARD ====== -->
+    <div id="tab-dashboard" class="tab-content active">
+      <div class="page-header">
+        <h1>Dashboard ROAS</h1>
+        <p>Połącz WooCommerce i Meta Ads, by automatycznie liczyć zwrot z reklam i zysk netto.</p>
+      </div>
+
+      <div class="filter-row">
+        <select id="period-select" onchange="recalcAll()">
+          <option value="7">Ostatnie 7 dni</option>
+          <option value="30" selected>Ostatnie 30 dni</option>
+          <option value="90">Ostatnie 90 dni</option>
+          <option value="custom">Własny zakres</option>
+        </select>
+        <input type="date" id="date-from" style="display:none" onchange="recalcAll()" />
+        <input type="date" id="date-to" style="display:none" onchange="recalcAll()" />
+        <button class="btn btn-primary" onclick="fetchAll()" id="refresh-btn">
+          <span id="refresh-icon">↻</span> Odśwież dane
+        </button>
+      </div>
+
+      <div class="stats-grid" id="main-stats">
+        <div class="stat-card accent">
+          <div class="label">Przychód</div>
+          <div class="value" id="s-revenue">—</div>
+          <div class="sub" id="s-orders">— zamówień</div>
+          <div class="glow"></div>
+        </div>
+        <div class="stat-card red">
+          <div class="label">Koszt reklam</div>
+          <div class="value" id="s-adspend">—</div>
+          <div class="sub" id="s-impressions">— wyświetleń</div>
+          <div class="glow"></div>
+        </div>
+        <div class="stat-card amber">
+          <div class="label">Koszt produktów</div>
+          <div class="value" id="s-cogs">—</div>
+          <div class="sub">COGS ze sprzedanych pozycji</div>
+          <div class="glow"></div>
+        </div>
+        <div class="stat-card green">
+          <div class="label">Zysk netto</div>
+          <div class="value" id="s-profit">—</div>
+          <div class="sub" id="s-margin">Marża: —%</div>
+          <div class="glow"></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-header"><h3>Przychód dzienny</h3></div>
+          <div class="panel-body">
+            <div class="chart-wrap">
+              <canvas id="revenue-chart" role="img" aria-label="Wykres przychodów dziennych"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>ROAS</h3></div>
+          <div class="panel-body">
+            <div class="roas-meter" id="roas-meter">
+              <div class="roas-arc-wrap">
+                <svg width="180" height="100" viewBox="0 0 180 100">
+                  <path d="M15,90 A75,75,0,0,1,165,90" fill="none" stroke="#1c1d24" stroke-width="14" stroke-linecap="round"/>
+                  <path id="roas-arc" d="M15,90 A75,75,0,0,1,165,90" fill="none" stroke="#7c6dfa" stroke-width="14" stroke-linecap="round" stroke-dasharray="235" stroke-dashoffset="235" style="transition:stroke-dashoffset 1s ease"/>
+                </svg>
+                <div class="roas-arc-label" id="roas-value" style="color:var(--accent2)">—</div>
+              </div>
+              <div class="roas-sub">ROAS = Przychód / Koszt reklam</div>
+            </div>
+            <div class="divider"></div>
+            <div id="profit-breakdown">
+              <div class="breakdown-row"><span class="name">Przychód</span><span class="val" id="b-revenue">—</span></div>
+              <div class="breakdown-row"><span class="name">− Koszt produktów (COGS)</span><span class="val" id="b-cogs" style="color:var(--red)">—</span></div>
+              <div class="breakdown-row"><span class="name">− Koszt reklam</span><span class="val" id="b-ads" style="color:var(--red)">—</span></div>
+              <div class="breakdown-row total"><span class="name">= Zysk netto</span><span class="val" id="b-profit" style="color:var(--green)">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Kampanie vs Zamówienia</h3>
+          <span id="last-sync" style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace"></span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:220px">
+            <canvas id="compare-chart" role="img" aria-label="Porównanie kampanii i zamówień"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== ORDERS ====== -->
+    <div id="tab-orders" class="tab-content">
+      <div class="page-header">
+        <h1>Zamówienia WooCommerce</h1>
+        <p>Pobieraj zamówienia przez REST API i przypisuj koszty produktów.</p>
+      </div>
+      <div class="filter-row">
+        <button class="btn btn-primary" onclick="fetchOrders(true)">
+          <span>↻</span> Pobierz zamówienia
+        </button>
+        <select id="order-status" onchange="renderOrders()">
+          <option value="">Wszystkie statusy</option>
+          <option value="completed">completed</option>
+          <option value="processing">processing</option>
+          <option value="pending">pending</option>
+        </select>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Lista zamówień</h3>
+          <span id="orders-count" style="font-size:12px;color:var(--text3)"></span>
+        </div>
+        <div class="panel-body" style="padding:0">
+          <div id="orders-table-wrap">
+            <div class="empty-state">
+              <div class="icon">🛒</div>
+              Skonfiguruj połączenie z WooCommerce i pobierz zamówienia.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== META ADS ====== -->
+    <div id="tab-ads" class="tab-content">
+      <div class="page-header">
+        <h1>Kampanie Meta Ads</h1>
+        <p>Dane z Meta Marketing API — wydatki, wyniki, ROAS per kampania.</p>
+      </div>
+      <div class="filter-row">
+        <button class="btn btn-primary" onclick="fetchMetaAds(true)">
+          <span>↻</span> Pobierz kampanie
+        </button>
+      </div>
+      <div class="stats-grid" id="ads-summary" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat-card red"><div class="label">Ad Spend</div><div class="value" id="a-spend">—</div><div class="glow"></div></div>
+        <div class="stat-card accent"><div class="label">Zakupy</div><div class="value" id="a-purchases">—</div><div class="glow"></div></div>
+        <div class="stat-card green"><div class="label">Wartość zakupów</div><div class="value" id="a-purchase-value">—</div><div class="glow"></div></div>
+        <div class="stat-card amber"><div class="label">CPA</div><div class="value" id="a-cpa">—</div><div class="glow"></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h3>Kampanie</h3></div>
+        <div class="panel-body" style="padding:0">
+          <div id="ads-table-wrap">
+            <div class="empty-state"><div class="icon">📣</div>Skonfiguruj Meta API i pobierz kampanie.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== PRODUCTS ====== -->
+    <div id="tab-products" class="tab-content">
+      <div class="page-header">
+        <h1>Produkty & Marże</h1>
+        <p>Przypisz koszty zakupu do produktów, by poprawnie wyliczyć COGS i marżę.</p>
+      </div>
+      <div class="filter-row">
+        <button class="btn btn-primary" onclick="fetchProducts(true)">↻ Pobierz produkty</button>
+        <button class="btn btn-success" onclick="saveProducts()">💾 Zapisz koszty</button>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h3>Produkty z kosztami zakupu</h3></div>
+        <div class="panel-body" style="padding:0">
+          <div id="products-table-wrap">
+            <div class="empty-state"><div class="icon">📦</div>Pobierz produkty z WooCommerce.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== SETTINGS ====== -->
+    <div id="tab-settings" class="tab-content">
+      <div class="page-header">
+        <h1>Ustawienia API</h1>
+        <p>Dane połączeń przechowywane są lokalnie w przeglądarce.</p>
+      </div>
+
+      <div class="settings-grid">
+        <!-- WooCommerce -->
+        <div class="panel">
+          <div class="panel-header"><h3>🛒 WooCommerce REST API</h3></div>
+          <div class="panel-body">
+            <div class="form-group">
+              <label>URL sklepu</label>
+              <input type="url" id="woo-url" placeholder="https://twojsklep.pl" />
+            </div>
+            <div class="form-group">
+              <label>Consumer Key</label>
+              <input type="password" id="woo-key" placeholder="ck_••••••••" />
+            </div>
+            <div class="form-group">
+              <label>Consumer Secret</label>
+              <input type="password" id="woo-secret" placeholder="cs_••••••••" />
+            </div>
+            <div class="form-group">
+              <label>Waluta</label>
+              <select id="woo-currency">
+                <option value="PLN">PLN — Polski złoty</option>
+                <option value="EUR">EUR — Euro</option>
+                <option value="USD">USD — Dolar</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="saveWooSettings()">Zapisz</button>
+              <button class="btn btn-outline" onclick="testWoo()">Testuj połączenie</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Meta Ads -->
+        <div class="panel">
+          <div class="panel-header"><h3>📣 Meta Ads API</h3></div>
+          <div class="panel-body">
+            <div class="form-group">
+              <label>Access Token</label>
+              <input type="password" id="meta-token" placeholder="EAA••••••••" />
+            </div>
+            <div class="form-group">
+              <label>Ad Account ID</label>
+              <input type="text" id="meta-account" placeholder="act_123456789" />
+            </div>
+            <div class="form-group">
+              <label>API Version</label>
+              <select id="meta-version">
+                <option value="v19.0">v19.0</option>
+                <option value="v18.0">v18.0</option>
+                <option value="v17.0">v17.0</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Domyślna waluta kampanii</label>
+              <select id="meta-currency">
+                <option value="PLN">PLN</option>
+                <option value="EUR">EUR</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="saveMetaSettings()">Zapisz</button>
+              <button class="btn btn-outline" onclick="testMeta()">Testuj połączenie</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dodatkowe koszty -->
+      <div class="panel">
+        <div class="panel-header"><h3>💰 Dodatkowe koszty (opcjonalne)</h3></div>
+        <div class="panel-body">
+          <div class="settings-grid">
+            <div class="form-group">
+              <label>Stałe koszty miesięczne (hosting, subskrypcje...)</label>
+              <input type="number" id="fixed-costs" placeholder="0" min="0" step="1" />
+            </div>
+            <div class="form-group">
+              <label>Prowizja bramki płatności (%)</label>
+              <input type="number" id="payment-fee" placeholder="2.0" min="0" max="10" step="0.1" />
+            </div>
+            <div class="form-group">
+              <label>Podatek/VAT uwzględniony w cenach</label>
+              <select id="vat-mode">
+                <option value="included">Tak — ceny brutto (z VAT)</option>
+                <option value="excluded">Nie — ceny netto (bez VAT)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Stawka VAT (%)</label>
+              <input type="number" id="vat-rate" placeholder="23" min="0" max="100" />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveExtraSettings()">Zapisz ustawienia</button>
+        </div>
+      </div>
+
+      <div class="panel" style="border-color:rgba(241,99,115,0.2)">
+        <div class="panel-header"><h3>⚠️ Strefa niebezpieczna</h3></div>
+        <div class="panel-body">
+          <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Usuń wszystkie lokalne dane (klucze API, zamówienia, kampanie, koszty produktów).</p>
+          <button class="btn btn-danger" onclick="clearAll()">🗑️ Wyczyść wszystkie dane</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let state = {
+  orders: [],
+  adCampaigns: [],
+  products: {},  // productId -> { name, price, cost }
+  woo: { url:'', key:'', secret:'', currency:'PLN' },
+  meta: { token:'', account:'', version:'v19.0', currency:'PLN' },
+  extra: { fixedCosts:0, paymentFee:0, vatMode:'included', vatRate:23 },
+  lastSync: null,
+};
+
+let revenueChart = null;
+let compareChart = null;
+
+/* ============================================================
+   PERSISTENCE
+   ============================================================ */
+function save() {
+  try { localStorage.setItem('roas_state', JSON.stringify(state)); } catch(e){}
+}
+function load() {
+  try {
+    const s = localStorage.getItem('roas_state');
+    if (s) state = { ...state, ...JSON.parse(s) };
+  } catch(e){}
+}
+
+/* ============================================================
+   TAB ROUTING
+   ============================================================ */
+function showTab(name, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if (el) el.classList.add('active');
+
+  if (name === 'dashboard') recalcAll();
+  if (name === 'orders') renderOrders();
+  if (name === 'ads') renderAds();
+  if (name === 'products') renderProducts();
+  if (name === 'settings') loadSettingsForm();
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3400);
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function fmt(n, dec=2, symbol='') {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return (symbol ? symbol+' ' : '') + n.toLocaleString('pl-PL', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+}
+function fmtCur(n, cur) {
+  if (n === null || isNaN(n)) return '—';
+  return n.toLocaleString('pl-PL', {style:'currency', currency: cur || state.woo.currency, minimumFractionDigits:2});
+}
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toISOString().split('T')[0];
+}
+function getPeriod() {
+  const sel = document.getElementById('period-select');
+  if (!sel) return { from: daysAgo(30), to: today() };
+  const v = sel.value;
+  if (v === 'custom') {
+    return {
+      from: document.getElementById('date-from').value || daysAgo(30),
+      to: document.getElementById('date-to').value || today()
+    };
+  }
+  return { from: daysAgo(parseInt(v)), to: today() };
+}
+
+/* ============================================================
+   STATUS INDICATORS
+   ============================================================ */
+function setStatus(service, status) {
+  const dot = document.getElementById(service+'-status-dot');
+  const lbl = document.getElementById(service+'-status-label');
+  const name = service === 'woo' ? 'WooCommerce' : 'Meta Ads';
+  if (status === 'ok') {
+    dot.className = 'status-dot ok';
+    lbl.textContent = name + ': połączono';
+  } else if (status === 'err') {
+    dot.className = 'status-dot err';
+    lbl.textContent = name + ': błąd';
+  } else {
+    dot.className = 'status-dot pending';
+    lbl.textContent = name + ': —';
+  }
+}
+
+/* ============================================================
+   WOOCOMMERCE API
+   ============================================================ */
+function wooAuth() {
+  return 'Basic ' + btoa(state.woo.key + ':' + state.woo.secret);
+}
+function wooBase() {
+  return state.woo.url.replace(/\/+$/, '') + '/wp-json/wc/v3';
+}
+
+async function fetchOrders(forceUI) {
+  if (!state.woo.url || !state.woo.key) {
+    toast('Skonfiguruj dane WooCommerce w Ustawieniach.', 'error');
+    return;
+  }
+  const { from, to } = getPeriod();
+  if (forceUI) {
+    document.getElementById('orders-table-wrap').innerHTML = '<div class="empty-state"><div class="spinner"></div><br>Pobieranie zamówień...</div>';
+  }
+  try {
+    let allOrders = [];
+    let page = 1;
+    while (true) {
+      const url = `${wooBase()}/orders?after=${from}T00:00:00&before=${to}T23:59:59&per_page=100&page=${page}&status=completed,processing,pending`;
+      const r = await fetch(url, { headers: { Authorization: wooAuth() } });
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' — ' + await r.text());
+      const data = await r.json();
+      if (!data.length) break;
+      allOrders = allOrders.concat(data);
+      if (data.length < 100) break;
+      page++;
+    }
+    state.orders = allOrders;
+    setStatus('woo', 'ok');
+    save();
+    toast(`Pobrano ${allOrders.length} zamówień.`);
+    renderOrders();
+    recalcAll();
+    enrichProductsFromOrders();
+  } catch(e) {
+    setStatus('woo', 'err');
+    toast('Błąd WooCommerce: ' + e.message, 'error');
+    if (forceUI) {
+      document.getElementById('orders-table-wrap').innerHTML = `<div class="empty-state"><div class="icon">⚠️</div>${e.message}</div>`;
+    }
+  }
+}
+
+async function fetchProducts(forceUI) {
+  if (!state.woo.url || !state.woo.key) {
+    toast('Skonfiguruj dane WooCommerce w Ustawieniach.', 'error');
+    return;
+  }
+  if (forceUI) {
+    document.getElementById('products-table-wrap').innerHTML = '<div class="empty-state"><div class="spinner"></div><br>Pobieranie produktów...</div>';
+  }
+  try {
+    let all = [];
+    let page = 1;
+    while (true) {
+      const url = `${wooBase()}/products?per_page=100&page=${page}`;
+      const r = await fetch(url, { headers: { Authorization: wooAuth() } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (!data.length) break;
+      data.forEach(p => {
+        if (!state.products[p.id]) {
+          state.products[p.id] = { name: p.name, price: parseFloat(p.price)||0, cost: 0 };
+        } else {
+          state.products[p.id].name = p.name;
+          state.products[p.id].price = parseFloat(p.price)||0;
+        }
+      });
+      all = all.concat(data);
+      if (data.length < 100) break;
+      page++;
+    }
+    save();
+    toast(`Pobrano ${all.length} produktów.`);
+    renderProducts();
+  } catch(e) {
+    toast('Błąd pobierania produktów: ' + e.message, 'error');
+  }
+}
+
+function enrichProductsFromOrders() {
+  state.orders.forEach(o => {
+    (o.line_items || []).forEach(item => {
+      if (!state.products[item.product_id]) {
+        state.products[item.product_id] = {
+          name: item.name,
+          price: parseFloat(item.price) || 0,
+          cost: 0
+        };
+      }
+    });
+  });
+  save();
+}
+
+async function testWoo() {
+  if (!state.woo.url || !state.woo.key) { toast('Uzupełnij dane WooCommerce.', 'error'); return; }
+  try {
+    const r = await fetch(wooBase() + '/products?per_page=1', { headers: { Authorization: wooAuth() } });
+    if (r.ok) { setStatus('woo','ok'); toast('WooCommerce: połączono ✓'); }
+    else throw new Error('HTTP ' + r.status);
+  } catch(e) {
+    setStatus('woo','err');
+    toast('Błąd: ' + e.message, 'error');
+  }
+}
+
+/* ============================================================
+   META ADS API
+   ============================================================ */
+function metaBase() {
+  return `https://graph.facebook.com/${state.meta.version}`;
+}
+
+async function fetchMetaAds(forceUI) {
+  if (!state.meta.token || !state.meta.account) {
+    toast('Skonfiguruj Meta Ads API w Ustawieniach.', 'error');
+    return;
+  }
+  const { from, to } = getPeriod();
+  const datePreset = `&time_range[since]=${from}&time_range[until]=${to}`;
+  const fields = 'campaign_name,spend,impressions,clicks,actions,action_values,cpc,cpm';
+
+  if (forceUI) {
+    document.getElementById('ads-table-wrap').innerHTML = '<div class="empty-state"><div class="spinner"></div><br>Pobieranie kampanii...</div>';
+  }
+
+  try {
+    const account = state.meta.account.startsWith('act_') ? state.meta.account : 'act_' + state.meta.account;
+    const url = `${metaBase()}/${account}/insights?level=campaign&fields=${fields}&limit=100${datePreset}&access_token=${state.meta.token}`;
+    const r = await fetch(url);
+    if (!r.ok) {
+      const err = await r.json();
+      throw new Error((err.error && err.error.message) || 'HTTP ' + r.status);
+    }
+    const data = await r.json();
+    state.adCampaigns = data.data || [];
+    setStatus('meta', 'ok');
+    save();
+    toast(`Pobrano ${state.adCampaigns.length} kampanii.`);
+    renderAds();
+    recalcAll();
+  } catch(e) {
+    setStatus('meta','err');
+    toast('Błąd Meta API: ' + e.message, 'error');
+    if (forceUI) {
+      document.getElementById('ads-table-wrap').innerHTML = `<div class="empty-state"><div class="icon">⚠️</div>${e.message}</div>`;
+    }
+  }
+}
+
+async function testMeta() {
+  if (!state.meta.token || !state.meta.account) { toast('Uzupełnij dane Meta.', 'error'); return; }
+  try {
+    const account = state.meta.account.startsWith('act_') ? state.meta.account : 'act_' + state.meta.account;
+    const url = `${metaBase()}/${account}?fields=name&access_token=${state.meta.token}`;
+    const r = await fetch(url);
+    const data = await r.json();
+    if (data.error) throw new Error(data.error.message);
+    setStatus('meta','ok');
+    toast('Meta Ads: połączono ✓ (' + (data.name||account) + ')');
+  } catch(e) {
+    setStatus('meta','err');
+    toast('Błąd: ' + e.message, 'error');
+  }
+}
+
+function getActionValue(actions, type) {
+  if (!actions) return 0;
+  const a = actions.find(x => x.action_type === type);
+  return a ? parseFloat(a.value) : 0;
+}
+
+/* ============================================================
+   CALCULATIONS
+   ============================================================ */
+function calcMetrics() {
+  const { from, to } = getPeriod();
+  const fromD = new Date(from);
+  const toD = new Date(to);
+
+  // Filter orders by date
+  const orders = state.orders.filter(o => {
+    const d = new Date(o.date_created);
+    return d >= fromD && d <= toD;
+  });
+
+  // Revenue from WooCommerce
+  let revenue = orders.reduce((s, o) => s + parseFloat(o.total || 0), 0);
+
+  // VAT adjustment
+  if (state.extra.vatMode === 'included') {
+    revenue = revenue / (1 + state.extra.vatRate / 100);
+  }
+
+  // COGS
+  let cogs = 0;
+  orders.forEach(o => {
+    (o.line_items || []).forEach(item => {
+      const pid = item.product_id;
+      const prod = state.products[pid];
+      const cost = prod ? (prod.cost || 0) : 0;
+      const qty = parseInt(item.quantity) || 1;
+      cogs += cost * qty;
+    });
+  });
+
+  // Ad spend
+  const adSpend = state.adCampaigns.reduce((s, c) => s + parseFloat(c.spend || 0), 0);
+
+  // Payment fee
+  const paymentFee = revenue * (state.extra.paymentFee / 100);
+
+  // Fixed costs (prorated by days in period)
+  const days = Math.max(1, Math.round((toD - fromD) / 86400000) + 1);
+  const fixedCostPro = state.extra.fixedCosts * (days / 30);
+
+  const profit = revenue - cogs - adSpend - paymentFee - fixedCostPro;
+  const margin = revenue > 0 ? (profit / revenue * 100) : 0;
+  const roas = adSpend > 0 ? (revenue / adSpend) : null;
+
+  // Meta summary
+  const totalImpressions = state.adCampaigns.reduce((s,c) => s + parseInt(c.impressions||0), 0);
+  const totalPurchases = state.adCampaigns.reduce((s,c) => s + getActionValue(c.actions, 'purchase'), 0);
+  const totalPurchaseValue = state.adCampaigns.reduce((s,c) => s + getActionValue(c.action_values, 'purchase'), 0);
+  const cpa = totalPurchases > 0 ? adSpend / totalPurchases : 0;
+
+  return { revenue, cogs, adSpend, profit, margin, roas, orders, days,
+    totalImpressions, totalPurchases, totalPurchaseValue, cpa, fixedCostPro, paymentFee };
+}
+
+function recalcAll() {
+  const m = calcMetrics();
+  const cur = state.woo.currency;
+
+  // Stat cards
+  setText('s-revenue', fmtCur(m.revenue, cur));
+  setText('s-orders', m.orders.length + ' zamówień');
+  setText('s-adspend', fmtCur(m.adSpend, cur));
+  setText('s-impressions', m.totalImpressions.toLocaleString('pl-PL') + ' wyświetleń');
+  setText('s-cogs', fmtCur(m.cogs, cur));
+  setText('s-profit', fmtCur(m.profit, cur));
+  const profitCard = document.querySelector('.stat-card.green');
+  if (profitCard) profitCard.className = 'stat-card ' + (m.profit >= 0 ? 'green' : 'red');
+  setText('s-margin', 'Marża: ' + fmt(m.margin, 1) + '%');
+
+  // Breakdown
+  setText('b-revenue', fmtCur(m.revenue, cur));
+  setText('b-cogs', '− ' + fmtCur(m.cogs, cur));
+  setText('b-ads', '− ' + fmtCur(m.adSpend, cur));
+  setText('b-profit', fmtCur(m.profit, cur));
+  const profitEl = document.getElementById('b-profit');
+  if (profitEl) profitEl.style.color = m.profit >= 0 ? 'var(--green)' : 'var(--red)';
+
+  // ROAS meter
+  updateRoas(m.roas);
+
+  // Ads summary
+  setText('a-spend', fmtCur(m.adSpend, cur));
+  setText('a-purchases', Math.round(m.totalPurchases).toString());
+  setText('a-purchase-value', fmtCur(m.totalPurchaseValue, cur));
+  setText('a-cpa', fmtCur(m.cpa, cur));
+
+  // Sync label
+  if (state.lastSync) {
+    const el = document.getElementById('last-sync');
+    if (el) el.textContent = 'sync: ' + new Date(state.lastSync).toLocaleTimeString('pl-PL');
+  }
+
+  updateCharts(m);
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function updateRoas(roas) {
+  const arc = document.getElementById('roas-arc');
+  const lbl = document.getElementById('roas-value');
+  if (!arc || !lbl) return;
+  if (roas === null) { lbl.textContent = '—'; arc.style.strokeDashoffset = 235; arc.style.stroke = '#7c6dfa'; return; }
+  const maxRoas = 10;
+  const pct = Math.min(1, roas / maxRoas);
+  arc.style.strokeDashoffset = 235 - (235 * pct);
+  arc.style.stroke = roas >= 3 ? '#3ecf8e' : roas >= 1.5 ? '#f5a623' : '#f16373';
+  lbl.textContent = fmt(roas, 2) + 'x';
+  lbl.style.color = roas >= 3 ? 'var(--green)' : roas >= 1.5 ? 'var(--amber)' : 'var(--red)';
+}
+
+/* ============================================================
+   CHARTS
+   ============================================================ */
+function getOrdersByDay(orders) {
+  const map = {};
+  orders.forEach(o => {
+    const d = o.date_created ? o.date_created.split('T')[0] : '';
+    if (!d) return;
+    if (!map[d]) map[d] = { revenue: 0, count: 0 };
+    map[d].revenue += parseFloat(o.total || 0);
+    map[d].count++;
+  });
+  const labels = Object.keys(map).sort();
+  return { labels, revenue: labels.map(l => +map[l].revenue.toFixed(2)), counts: labels.map(l => map[l].count) };
+}
+
+function updateCharts(m) {
+  const { labels, revenue } = getOrdersByDay(m.orders);
+
+  // Revenue chart
+  const rCtx = document.getElementById('revenue-chart');
+  if (rCtx) {
+    if (revenueChart) revenueChart.destroy();
+    revenueChart = new Chart(rCtx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Przychód',
+          data: revenue,
+          backgroundColor: 'rgba(124,109,250,0.3)',
+          borderColor: '#7c6dfa',
+          borderWidth: 1.5,
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#545566', font: { size: 10 }, maxTicksLimit: 10 } },
+          y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#545566', font: { size: 10 }, callback: v => fmtCur(v, state.woo.currency) } }
+        }
+      }
+    });
+  }
+
+  // Compare chart (Revenue vs Ad Spend per campaign if available, otherwise daily orders vs revenue)
+  const cCtx = document.getElementById('compare-chart');
+  if (cCtx) {
+    if (compareChart) compareChart.destroy();
+    const campLabels = state.adCampaigns.slice(0,8).map(c => c.campaign_name ? c.campaign_name.slice(0,24) : '—');
+    const campSpend = state.adCampaigns.slice(0,8).map(c => parseFloat(c.spend||0));
+    const campPV = state.adCampaigns.slice(0,8).map(c => getActionValue(c.action_values, 'purchase'));
+
+    if (campLabels.length) {
+      compareChart = new Chart(cCtx, {
+        type: 'bar',
+        data: {
+          labels: campLabels,
+          datasets: [
+            { label: 'Ad Spend', data: campSpend, backgroundColor: 'rgba(241,99,115,0.5)', borderColor: '#f16373', borderWidth: 1.5, borderRadius: 3 },
+            { label: 'Wartość zakupów', data: campPV, backgroundColor: 'rgba(62,207,142,0.4)', borderColor: '#3ecf8e', borderWidth: 1.5, borderRadius: 3 },
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#545566', font: { size: 10 }, maxRotation: 30 } },
+            y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#545566', font: { size: 10 } } }
+          }
+        }
+      });
+    } else {
+      compareChart = new Chart(cCtx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{ label: 'Zamówienia', data: getOrdersByDay(m.orders).counts, borderColor: '#4ea8f5', backgroundColor: 'rgba(78,168,245,0.1)', tension: 0.3, pointRadius: 3, fill: true }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#545566', font: { size: 10 }, maxTicksLimit: 8 } },
+            y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#545566', font: { size: 10 }, stepSize: 1 } }
+          }
+        }
+      });
+    }
+  }
+}
+
+/* ============================================================
+   RENDER ORDERS TABLE
+   ============================================================ */
+function renderOrders() {
+  const wrap = document.getElementById('orders-table-wrap');
+  if (!wrap) return;
+  const statusFilter = document.getElementById('order-status')?.value || '';
+  const orders = state.orders.filter(o => !statusFilter || o.status === statusFilter);
+
+  document.getElementById('orders-count').textContent = orders.length + ' zamówień';
+
+  if (!orders.length) {
+    wrap.innerHTML = '<div class="empty-state"><div class="icon">🛒</div>Brak zamówień. Skonfiguruj API i pobierz dane.</div>';
+    return;
+  }
+
+  const rows = orders.slice(0,200).map(o => {
+    const statusColor = o.status === 'completed' ? 'green' : o.status === 'processing' ? 'amber' : 'blue';
+    // COGS for this order
+    let cogs = 0;
+    (o.line_items || []).forEach(item => {
+      const prod = state.products[item.product_id];
+      cogs += (prod?.cost || 0) * (parseInt(item.quantity)||1);
+    });
+    const revenue = parseFloat(o.total || 0);
+    const profit = revenue - cogs;
+    return `<tr>
+      <td style="color:var(--text3);font-family:'DM Mono',monospace;font-size:12px">#${o.id||'—'}</td>
+      <td>${(o.billing?.first_name||'') + ' ' + (o.billing?.last_name||'—')}</td>
+      <td><span class="badge ${statusColor}">${o.status}</span></td>
+      <td style="font-family:'DM Mono',monospace">${o.date_created ? o.date_created.split('T')[0] : '—'}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent2)">${fmtCur(revenue, state.woo.currency)}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--red)">${fmtCur(cogs, state.woo.currency)}</td>
+      <td style="font-family:'DM Mono',monospace;color:${profit >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtCur(profit, state.woo.currency)}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `<table class="data-table">
+    <thead><tr>
+      <th>#ID</th><th>Klient</th><th>Status</th><th>Data</th>
+      <th>Przychód</th><th>COGS</th><th>Zysk</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+/* ============================================================
+   RENDER ADS TABLE
+   ============================================================ */
+function renderAds() {
+  const wrap = document.getElementById('ads-table-wrap');
+  if (!wrap) return;
+  if (!state.adCampaigns.length) {
+    wrap.innerHTML = '<div class="empty-state"><div class="icon">📣</div>Brak kampanii. Skonfiguruj Meta API i pobierz dane.</div>';
+    return;
+  }
+  const rows = state.adCampaigns.map(c => {
+    const spend = parseFloat(c.spend || 0);
+    const purchases = getActionValue(c.actions, 'purchase');
+    const pv = getActionValue(c.action_values, 'purchase');
+    const roas = spend > 0 ? pv / spend : null;
+    const cpa = purchases > 0 ? spend / purchases : null;
+    const roasColor = roas === null ? 'var(--text3)' : roas >= 3 ? 'var(--green)' : roas >= 1.5 ? 'var(--amber)' : 'var(--red)';
+    return `<tr>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.campaign_name || '—'}</td>
+      <td style="font-family:'DM Mono',monospace">${parseInt(c.impressions||0).toLocaleString('pl-PL')}</td>
+      <td style="font-family:'DM Mono',monospace">${parseInt(c.clicks||0).toLocaleString('pl-PL')}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--red)">${fmtCur(spend, state.meta.currency)}</td>
+      <td style="font-family:'DM Mono',monospace">${Math.round(purchases)}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--green)">${fmtCur(pv, state.meta.currency)}</td>
+      <td style="font-family:'DM Mono',monospace;font-weight:600;color:${roasColor}">${roas !== null ? fmt(roas,2)+'x' : '—'}</td>
+      <td style="font-family:'DM Mono',monospace">${cpa !== null ? fmtCur(cpa, state.meta.currency) : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `<table class="data-table">
+    <thead><tr>
+      <th>Kampania</th><th>Wyświetlenia</th><th>Kliknięcia</th><th>Ad Spend</th>
+      <th>Zakupy</th><th>Wartość zakupów</th><th>ROAS</th><th>CPA</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+/* ============================================================
+   RENDER PRODUCTS TABLE
+   ============================================================ */
+function renderProducts() {
+  const wrap = document.getElementById('products-table-wrap');
+  if (!wrap) return;
+  const prods = Object.entries(state.products);
+  if (!prods.length) {
+    wrap.innerHTML = '<div class="empty-state"><div class="icon">📦</div>Pobierz produkty z WooCommerce.</div>';
+    return;
+  }
+  const rows = prods.map(([id, p]) => {
+    const margin = p.price > 0 ? ((p.price - p.cost) / p.price * 100) : 0;
+    return `<tr>
+      <td style="color:var(--text3);font-family:'DM Mono',monospace;font-size:12px">${id}</td>
+      <td>${p.name}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent2)">${fmtCur(p.price, state.woo.currency)}</td>
+      <td><input type="number" value="${p.cost||0}" min="0" step="0.01"
+        style="width:110px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none"
+        onchange="updateCost('${id}', this.value)" /></td>
+      <td style="font-family:'DM Mono',monospace;color:${margin >= 30 ? 'var(--green)' : margin >= 10 ? 'var(--amber)' : 'var(--red)'}">
+        ${fmt(margin,1)}%</td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `<table class="data-table">
+    <thead><tr><th>ID</th><th>Produkt</th><th>Cena sprzedaży</th><th>Koszt zakupu</th><th>Marża %</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function updateCost(id, val) {
+  if (state.products[id]) {
+    state.products[id].cost = parseFloat(val) || 0;
+  }
+  // live margin update
+  renderProducts();
+}
+
+function saveProducts() {
+  save();
+  recalcAll();
+  toast('Koszty produktów zapisane ✓');
+}
+
+/* ============================================================
+   SETTINGS FORM
+   ============================================================ */
+function loadSettingsForm() {
+  setVal('woo-url', state.woo.url);
+  setVal('woo-key', state.woo.key);
+  setVal('woo-secret', state.woo.secret);
+  setVal('woo-currency', state.woo.currency);
+  setVal('meta-token', state.meta.token);
+  setVal('meta-account', state.meta.account);
+  setVal('meta-version', state.meta.version);
+  setVal('meta-currency', state.meta.currency);
+  setVal('fixed-costs', state.extra.fixedCosts);
+  setVal('payment-fee', state.extra.paymentFee);
+  setVal('vat-mode', state.extra.vatMode);
+  setVal('vat-rate', state.extra.vatRate);
+}
+function setVal(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.value = v ?? '';
+}
+function getVal(id) {
+  return document.getElementById(id)?.value || '';
+}
+
+function saveWooSettings() {
+  state.woo = {
+    url: getVal('woo-url').trim(),
+    key: getVal('woo-key').trim(),
+    secret: getVal('woo-secret').trim(),
+    currency: getVal('woo-currency'),
+  };
+  save(); toast('Ustawienia WooCommerce zapisane ✓');
+}
+function saveMetaSettings() {
+  state.meta = {
+    token: getVal('meta-token').trim(),
+    account: getVal('meta-account').trim(),
+    version: getVal('meta-version'),
+    currency: getVal('meta-currency'),
+  };
+  save(); toast('Ustawienia Meta Ads zapisane ✓');
+}
+function saveExtraSettings() {
+  state.extra = {
+    fixedCosts: parseFloat(getVal('fixed-costs')) || 0,
+    paymentFee: parseFloat(getVal('payment-fee')) || 0,
+    vatMode: getVal('vat-mode'),
+    vatRate: parseFloat(getVal('vat-rate')) || 23,
+  };
+  save(); recalcAll(); toast('Ustawienia dodatkowe zapisane ✓');
+}
+
+function clearAll() {
+  if (!confirm('Czy na pewno chcesz wyczyścić wszystkie dane? Tej operacji nie można cofnąć.')) return;
+  localStorage.removeItem('roas_state');
+  location.reload();
+}
+
+/* ============================================================
+   FETCH ALL
+   ============================================================ */
+async function fetchAll() {
+  const btn = document.getElementById('refresh-btn');
+  if (btn) btn.disabled = true;
+  document.getElementById('refresh-icon').className = 'spinner';
+  state.lastSync = new Date().toISOString();
+  await Promise.allSettled([fetchOrders(false), fetchMetaAds(false)]);
+  recalcAll();
+  if (btn) btn.disabled = false;
+  document.getElementById('refresh-icon').textContent = '↻';
+}
+
+/* ============================================================
+   DATE PERIOD
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  const sel = document.getElementById('period-select');
+  if (sel) sel.addEventListener('change', () => {
+    const custom = sel.value === 'custom';
+    document.getElementById('date-from').style.display = custom ? '' : 'none';
+    document.getElementById('date-to').style.display = custom ? '' : 'none';
+  });
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+load();
+recalcAll();
+setStatus('woo', state.woo.url && state.woo.key ? 'ok' : 'pending');
+setStatus('meta', state.meta.token ? 'ok' : 'pending');
+</script>
+</body>
+</html>
