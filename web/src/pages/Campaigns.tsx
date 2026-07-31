@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { api, apiErrorMessage } from "../api/client";
 import type { Brand } from "../types";
+import { OptimizationGoalModal } from "../components/OptimizationGoalModal";
+import { useAuth } from "../context/AuthContext";
 
 interface CampaignRow {
   campaignId: string;
@@ -24,10 +26,25 @@ interface TrendPoint {
   qualificationRate: number;
 }
 
+interface AdsetRow {
+  adsetId: string;
+  adsetName: string;
+  campaignName: string;
+  spend: number;
+  leadsCount: number;
+  qualifiedCount: number;
+  costPerQualifiedLead: number | null;
+  readyToOptimize: boolean;
+}
+
 export function Campaigns() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
   const [brandId, setBrandId] = useState("");
   const [from, setFrom] = useState(format(subDays(new Date(), 30), "yyyy-MM-dd"));
   const [to, setTo] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [optimizeTarget, setOptimizeTarget] = useState<AdsetRow | null>(null);
+  const [optimizeResult, setOptimizeResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const { data: brands } = useQuery({
     queryKey: ["brands"],
@@ -44,6 +61,23 @@ export function Campaigns() {
     queryKey: ["dashboard-trend", brandId],
     queryFn: async () => (await api.get<TrendPoint[]>("/dashboard/quality-trend", { params: { brandId, days: 30 } })).data,
     enabled: !!brandId,
+  });
+
+  const { data: adsetData } = useQuery({
+    queryKey: ["dashboard-adsets", brandId, from, to],
+    queryFn: async () =>
+      (await api.get<{ threshold: number; rows: AdsetRow[] }>("/dashboard/adsets", { params: { brandId, from, to } })).data,
+    enabled: !!brandId && user?.role === "ADMIN",
+  });
+
+  const switchGoal = useMutation({
+    mutationFn: ({ adSetId, optimizationGoal }: { adSetId: string; optimizationGoal: string }) =>
+      api.post(`/brands/${brandId}/optimization-goal`, { adSetId, optimizationGoal, confirm: true }),
+    onSuccess: () => {
+      setOptimizeResult({ ok: true, message: "Cel optymalizacji zmieniony." });
+      qc.invalidateQueries({ queryKey: ["dashboard-adsets"] });
+    },
+    onError: (err) => setOptimizeResult({ ok: false, message: apiErrorMessage(err, "Nie udało się zmienić celu optymalizacji") }),
   });
 
   return (
@@ -115,6 +149,69 @@ export function Campaigns() {
             ))}
           </tbody>
         </table>
+      )}
+
+      {user?.role === "ADMIN" && adsetData && adsetData.rows.length > 0 && (
+        <div style={{ marginTop: 28 }}>
+          <h3 style={{ marginBottom: 6 }}>Zestawy reklam — optymalizacja pod jakość</h3>
+          <p style={{ fontSize: 12, color: "var(--text2)", marginBottom: 12 }}>
+            Zestawy z co najmniej {adsetData.threshold} zdarzeniami QualifiedLead mają wystarczająco danych, żeby
+            bezpiecznie przełączyć optymalizację kampanii na jakość leadów zamiast ich liczby.
+          </p>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Zestaw reklam</th>
+                <th>Kampania</th>
+                <th>Wydatek</th>
+                <th>Zakwalifikowani</th>
+                <th>Koszt/zakwalifikowany</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {adsetData.rows.map((r) => (
+                <tr key={r.adsetId}>
+                  <td>{r.adsetName}</td>
+                  <td>{r.campaignName}</td>
+                  <td>{r.spend.toFixed(2)}</td>
+                  <td>
+                    {r.qualifiedCount}
+                    {r.readyToOptimize && (
+                      <span className="badge ok" style={{ marginLeft: 8 }}>
+                        gotowy do optymalizacji
+                      </span>
+                    )}
+                  </td>
+                  <td>{r.costPerQualifiedLead?.toFixed(2) ?? "—"}</td>
+                  <td>
+                    {r.readyToOptimize && (
+                      <button className="btn secondary" onClick={() => setOptimizeTarget(r)}>
+                        Przełącz optymalizację
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {optimizeResult && (
+            <div className={optimizeResult.ok ? "badge ok" : "error-msg"} style={{ marginTop: 10 }}>
+              {optimizeResult.message}
+            </div>
+          )}
+        </div>
+      )}
+
+      {optimizeTarget && (
+        <OptimizationGoalModal
+          adsetName={optimizeTarget.adsetName}
+          onCancel={() => setOptimizeTarget(null)}
+          onConfirm={(optimizationGoal) => {
+            switchGoal.mutate({ adSetId: optimizeTarget.adsetId, optimizationGoal });
+            setOptimizeTarget(null);
+          }}
+        />
       )}
     </div>
   );

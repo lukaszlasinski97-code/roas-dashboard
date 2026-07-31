@@ -237,6 +237,64 @@ function BrandCard({ brand, users }: { brand: Brand; users: AppUser[] }) {
       <button className="btn" onClick={() => saveCapiConfig.mutate()}>
         Zapisz konfigurację CAPI
       </button>
+
+      <h4 style={{ margin: "14px 0 6px" }}>Custom Conversion (opcjonalnie)</h4>
+      <CustomConversionsSection brandId={brand.id} />
+    </div>
+  );
+}
+
+interface CustomConversion {
+  id: string;
+  name: string;
+  eventName: string;
+  metaCustomConversionId?: string | null;
+  createdAt: string;
+}
+
+function CustomConversionsSection({ brandId }: { brandId: string }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [eventName, setEventName] = useState("QualifiedLead");
+
+  const { data: conversions } = useQuery({
+    queryKey: ["custom-conversions", brandId],
+    queryFn: async () => (await api.get<CustomConversion[]>(`/brands/${brandId}/custom-conversions`)).data,
+  });
+
+  const createConversion = useMutation({
+    mutationFn: () => api.post(`/brands/${brandId}/custom-conversions`, { name, eventName }),
+    onSuccess: () => {
+      setName("");
+      qc.invalidateQueries({ queryKey: ["custom-conversions", brandId] });
+    },
+  });
+
+  return (
+    <div>
+      <p style={{ fontSize: 12, color: "var(--text2)", marginBottom: 8 }}>
+        Utwórz w Meta niestandardową konwersję na zdarzeniu CAPI (np. QualifiedLead), żeby móc zoptymalizować kampanię
+        pod tę konwersję zamiast pod samą liczbę leadów.
+      </p>
+      {conversions?.map((c) => (
+        <div key={c.id} style={{ fontSize: 12, marginBottom: 4 }}>
+          <span className="badge ok">{c.name}</span> ({c.eventName})
+        </div>
+      ))}
+      <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "end" }}>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Nazwa konwersji</label>
+          <input className="input" placeholder="np. Zakwalifikowany lead" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="field" style={{ width: 160 }}>
+          <label>Zdarzenie CAPI</label>
+          <input className="input" value={eventName} onChange={(e) => setEventName(e.target.value)} />
+        </div>
+        <button className="btn secondary" disabled={!name || createConversion.isPending} onClick={() => createConversion.mutate()}>
+          Utwórz
+        </button>
+      </div>
+      {createConversion.isError && <div className="error-msg">{apiErrorMessage(createConversion.error)}</div>}
     </div>
   );
 }
