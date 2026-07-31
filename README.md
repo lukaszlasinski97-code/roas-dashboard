@@ -81,14 +81,67 @@ Zaloguj się kontem z outputu `npm run seed` i **od razu zmień hasło**.
 **Webhook w Meta App Dashboard**: URL `https://TWOJA-DOMENA/api/webhook/meta`,
 Verify Token = wartość `META_WEBHOOK_VERIFY_TOKEN`, pole `leadgen`.
 
-## Wdrożenie (Railway/Render)
+## Wdrożenie (Railway/Render) — jeden serwis, bez instalowania czegokolwiek lokalnie
 
-- `server/Dockerfile` buduje i uruchamia backend (`prisma migrate deploy` przy starcie).
-- `docker-compose.yml` pokazuje układ usług (postgres + server + web) — na Railway/Render
-  wystarczy podpiąć repo, ustawić zmienne środowiskowe z `.env.example` i dodać
-  managed PostgreSQL.
-- Frontend (`web/`) można zbudować (`npm run build`) i hostować jako statyczne pliki
-  (`dist/`) na tym samym lub osobnym serwisie — ustaw `APP_BASE_URL` na jego adres.
+Root `Dockerfile` buduje backend **i** frontend w jednym obrazie: Express serwuje API pod
+`/api/...` oraz zbudowany panel React na tym samym porcie/URL-u — jeden serwis, bez CORS,
+bez konfigurowania proxy.
+
+1. Załóż konto na [Railway](https://railway.app) (lub Render) i zaloguj się przez GitHub.
+2. „New Project" → „Deploy from GitHub repo" → wybierz to repozytorium i branch.
+3. Dodaj do projektu bazę **PostgreSQL** (Railway/Render robią to jednym kliknięciem) —
+   skopiuj wygenerowany `DATABASE_URL` do zmiennych środowiskowych serwisu aplikacji.
+4. Ustaw pozostałe zmienne środowiskowe serwisu (patrz `server/.env.example`):
+   `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` (wygeneruj: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`),
+   `APP_BASE_URL` i `API_BASE_URL` (oba = publiczny URL, który nada Railway/Render po
+   pierwszym wdrożeniu). `META_*` możesz zostawić puste, jeśli na razie testujesz tylko
+   panel CRM/Kanban bez prawdziwego konta Meta.
+5. Po pierwszym wdrożeniu (migracje bazy odpalają się automatycznie przy starcie), zaloguj
+   się jednorazowo do konsoli/„Shell" serwisu i uruchom `npm run seed`, żeby założyć konto
+   administratora — dane logowania pojawią się w logu tej komendy.
+6. Otwórz publiczny URL serwisu — to jest już cały panel (logowanie, Kanban, dashboard).
+
+## Wdrożenie na Vercelu (dwa osobne projekty)
+
+Vercel uruchamia backend jako **funkcję bezserwerową** (nie jako stały, działający proces),
+dlatego backend i frontend to tu dwa osobne projekty Vercel z tego samego repozytorium.
+Migracje bazy i konto administratora zakładają się **automatycznie** przy każdym wdrożeniu
+(skrypt `vercel-build`) — nie trzeba nic uruchamiać ręcznie.
+
+### 1. Baza danych
+
+Dodaj Postgres w zakładce **Storage** dowolnego projektu Vercel (Vercel Postgres / Neon) —
+skopiuj wygenerowany `DATABASE_URL`, przyda się w kroku 2.
+
+### 2. Backend — nowy projekt Vercel
+
+1. „Add New Project" → wybierz to repozytorium → **Root Directory: `server`**.
+2. Framework Preset: „Other" (Vercel wykryje `server/vercel.json` i `server/api/index.ts`).
+3. Zmienne środowiskowe (Project Settings → Environment Variables):
+   - `DATABASE_URL` — z kroku 1
+   - `JWT_SECRET` — dowolny długi losowy ciąg znaków
+   - `TOKEN_ENCRYPTION_KEY` — 32-bajtowy klucz base64 (wygeneruj lokalnie z kolegi/znajomego
+     komputera z Node: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`,
+     albo poproś mnie o wygenerowanie jednego)
+   - `APP_BASE_URL` — na razie wpisz cokolwiek (np. `http://localhost:5173`), zaktualizujesz
+     po wdrożeniu frontendu w kroku 3 (to pole steruje CORS-em)
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` — dane pierwszego konta administratora
+   - `META_*` — zostaw puste, jeśli na razie testujesz tylko panel CRM/Kanban
+4. Deploy. Po zakończeniu skopiuj publiczny URL tego projektu (np. `https://twoj-backend.vercel.app`).
+
+### 3. Frontend — drugi projekt Vercel
+
+1. „Add New Project" → to samo repozytorium → **Root Directory: `web`** (Vercel sam wykryje
+   framework Vite).
+2. Zmienna środowiskowa: `VITE_API_BASE_URL` = pełny URL backendu z kroku 2
+   (np. `https://twoj-backend.vercel.app/api`).
+3. Deploy. Po zakończeniu skopiuj URL frontendu (np. `https://twoj-panel.vercel.app`).
+4. Wróć do projektu **backendu** (krok 2) i zaktualizuj `APP_BASE_URL` na ten URL frontendu,
+   po czym zrób redeploy backendu (samo zapisanie zmiennej nie odpala nowego builda).
+
+### 4. Zaloguj się
+
+Otwórz URL frontendu, zaloguj się danymi z `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
 
 ## Czego świadomie brakuje w tej wersji
 

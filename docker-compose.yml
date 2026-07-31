@@ -18,8 +18,10 @@ services:
       timeout: 5s
       retries: 10
 
-  server:
-    build: ./server
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       postgres:
@@ -30,14 +32,6 @@ services:
       DATABASE_URL: "postgresql://roas:roas@postgres:5432/roas_dashboard?schema=public"
     ports:
       - "4000:4000"
-
-  web:
-    build: ./web
-    restart: unless-stopped
-    depends_on:
-      - server
-    ports:
-      - "5173:80"
 
 volumes:
   postgres_data:

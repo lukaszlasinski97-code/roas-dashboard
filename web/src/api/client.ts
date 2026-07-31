@@ -1,6 +1,10 @@
 import axios from "axios";
 
-export const api = axios.create({ baseURL: "/api" });
+// Same-origin "/api" works when the frontend is served by the backend itself
+// (single-service Docker/Railway/Render deploy). Set VITE_API_BASE_URL at
+// build time when the frontend is deployed as its own project (e.g. Vercel)
+// pointing at the backend's own URL.
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || "/api" });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
